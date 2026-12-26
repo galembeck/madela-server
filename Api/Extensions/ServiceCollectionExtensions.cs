@@ -1,0 +1,35 @@
+using Api.DTO.Auth;
+using Api.Initializers;
+using Api.Middleware;
+using Api.Validators;
+using FluentValidation;
+using IoC;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Extensions;
+
+public static class ServiceCollectionExtensions
+{
+    public static void ConfigureCustomServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddApplication(configuration);
+        services.AddLocalAuthentication();
+        services.AddHttpPolicies();
+        services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
+        services.AddExceptionHandler<ApiExceptionHandler>();
+        services.AddControllers().ConfigureApiBehaviorOptions(options =>
+        {
+            options.InvalidModelStateResponseFactory = ctx =>
+            {
+                var errors = ctx.ModelState.Where(x => x.Value?.Errors.Count > 0)
+                    .ToDictionary(x => x.Key, x => new[] { "The value is missing or invalid." });
+                var problem = new HttpValidationProblemDetails(errors) { Status = 400 };
+                ApiProblems.Customize(ctx.HttpContext, problem);
+                return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+            };
+        });
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = problem =>
+            ApiProblems.Customize(problem.HttpContext, problem.ProblemDetails));
+        services.AddApiDocumentation();
+    }
+}

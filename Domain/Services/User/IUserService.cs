@@ -1,5 +1,6 @@
 using Domain.Data.Models;
 using Domain.Entities;
+using Domain.Enumerator;
 using Domain.SearchParameter;
 using System.Linq.Expressions;
 

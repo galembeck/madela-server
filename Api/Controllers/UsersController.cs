@@ -1,6 +1,6 @@
 using Api.DTO.Users;
 using Domain.Data.Models;
-using Domain.Entities;
+using Domain.Enumerator;
 using Domain.Interfaces;
 using Domain.SearchParameter;
 using Domain.Services;
@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 [Route("users")]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = nameof(UserRole.ADMIN))]
 [ProducesResponseType<ProblemDetails>(401)]
 [ProducesResponseType<ProblemDetails>(403)]
 public sealed class UsersController(ICurrentUser currentUser, IUserService users) : BaseController(currentUser)

@@ -1,5 +1,5 @@
 using System.Text;
-using Domain.Entities;
+using Domain.Enumerator;
 using Domain.Exceptions;
 using Domain.Services;
 
@@ -21,7 +21,7 @@ internal static class CreateAdminCommand
         try
         {
             var user = await scope.ServiceProvider.GetRequiredService<IUserService>()
-                .CreateAsync(new NewUser(name, email, UserRole.Admin, password));
+                .CreateAsync(new NewUser(name, email, UserRole.ADMIN, password));
             Console.WriteLine($"Administrator created: {user.Email}");
             return 0;
         }

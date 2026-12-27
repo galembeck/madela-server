@@ -2,16 +2,19 @@
 #:property ManagePackageVersionsCentrally=false
 #:project ../Api/Api.csproj
 #:package Microsoft.EntityFrameworkCore.Sqlite@11.0.1
+using System.Reflection;
 using System.Text.Json;
 using Api.Extensions;
 using Api.Controllers;
 using Api.DTO.Auth;
 using Domain.Entities;
+using Domain.Enumerator;
 using Domain.Services;
 using Domain.Interfaces;
 using Domain.Repository;
 using Domain.SearchParameter;
 using Domain.Exceptions;
+using Domain.Util;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +28,11 @@ using System.Security.Cryptography;
 using Repository;
 
 void Check(bool condition, string label) { if (!condition) throw new Exception(label); Console.WriteLine("OK " + label); }
+var enums = typeof(UserRole).Assembly.GetTypes().Where(x => x is { IsEnum: true, IsNested: false }).ToList();
+Check(enums.All(x => x.Namespace == "Domain.Enumerator"), "enums live in Domain/Enumerator");
+Check(enums.SelectMany(x => x.GetFields(BindingFlags.Public | BindingFlags.Static)).All(x => x.IsDefined(typeof(EnumDescriptionAttribute))), "every enum value has a description");
+Check(UserRole.ADMIN.GetDescription() == "ADMIN" && ((UserRole)99).GetDescription() == "99", "enum description");
+Check(JsonSerializer.Serialize(UserRole.ADMIN) == "\"ADMIN\"", "enum sent to the frontend by name");
 using var conn = new SqliteConnection("Data Source=:memory:");
 conn.Open();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development", ApplicationName = typeof(AuthController).Assembly.GetName().Name, ContentRootPath = Path.GetTempPath() });
@@ -56,11 +64,11 @@ using (var scope = app.Services.CreateScope())
     var scopedDb = sp.GetRequiredService<AppDbContext>(); scopedDb.Database.EnsureCreated();
     var users = sp.GetRequiredService<IUserService>(); var unit = sp.GetRequiredService<IUnitOfWork>();
     var repo = sp.GetRequiredService<IUserRepository>();
-    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.Admin, pass)); await tx.RollbackAsync(); }
+    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.ADMIN, pass)); await tx.RollbackAsync(); }
     Check(await repo.CountAsync() == 0 && !scopedDb.ChangeTracker.Entries().Any(), "rollback");
-    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.Admin, pass)); }
+    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.ADMIN, pass)); }
     Check(await repo.CountAsync() == 0, "automatic rollback");
-    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.Admin, pass)); await tx.CommitAsync(); }
+    await using (var tx = await unit.BeginTransactionAsync()) { await users.CreateAsync(new("Test", " Test@Madela.test ", UserRole.ADMIN, pass)); await tx.CommitAsync(); }
     var service = (IBaseService<User>)users;
     Check((await service.GetPagedAsync(new() { OrderBy = "UpdatedBy" }, select: x => x.Email)).Rows.Single() == "test@madela.test", "commit and service");
     try { await service.GetPagedAsync(new() { OrderBy = "PasswordHash" }); throw new Exception(); } catch (RequestValidationException) { Console.WriteLine("OK sort whitelist"); }

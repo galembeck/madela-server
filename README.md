@@ -24,7 +24,7 @@ Products, prices and stock are edited only in Nuvemshop.
 | Folder | Contents |
 |---|---|
 | `Api` | Controllers, DTOs, validation, authentication and middleware |
-| `Domain` | Entities, business services and repository interfaces |
+| `Domain` | Entities, enums (`Domain/Enumerator`, one file each, every value with an `[EnumDescription]`), business services and repository interfaces |
 | `Repository` | Database context, mappings, migrations and repositories |
 | `IoC` | Dependency injection setup |
 | `checks` | Smoke, authentication and PostgreSQL checks |
@@ -78,7 +78,7 @@ People sign in with e-mail and password. Only administrators create users.
 | `GET /auth/me` | The signed-in user |
 | `/users` | List, create, change and deactivate users (administrators only) |
 
-Roles are `Admin`, `Finance` and `Production`. Restrict an endpoint with `[Authorize(Roles = nameof(UserRole.Admin))]`. Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
+Roles are `ADMIN`, `FINANCE` and `PRODUCTION`. Restrict an endpoint with `[Authorize(Roles = nameof(UserRole.ADMIN))]`. Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
 
 ## Environments
 

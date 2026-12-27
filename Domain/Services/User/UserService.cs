@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enumerator;
 using Domain.Exceptions;
 using Domain.Interfaces;
 using Domain.Repository;
@@ -35,7 +36,7 @@ public sealed class UserService(IUserRepository users, IRepository<RefreshToken,
     public async Task<User> UpdateProfileAsync(Guid id, string name, UserRole role, bool isActive, Guid? actorId,
         CancellationToken ct = default)
     {
-        if (id == actorId && (role != UserRole.Admin || !isActive))
+        if (id == actorId && (role != UserRole.ADMIN || !isActive))
             throw new BusinessException("You cannot remove your own admin access.");
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);

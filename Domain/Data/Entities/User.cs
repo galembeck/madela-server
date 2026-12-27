@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Domain.Enumerator;
 
 namespace Domain.Entities;
 
@@ -6,7 +7,7 @@ public sealed class User : BaseEntity
 {
     public required string Name { get; set; }
     public required string Email { get; init; }
-    public UserRole Role { get; set; } = UserRole.Production;
+    public UserRole Role { get; set; } = UserRole.PRODUCTION;
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? LastAccessAt { get; set; }
 

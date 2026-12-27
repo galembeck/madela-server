@@ -13,6 +13,7 @@ using Api.Controllers;
 using Api.DTO.Auth;
 using Api.Extensions;
 using Domain.Entities;
+using Domain.Enumerator;
 using Domain.Interfaces;
 using Domain.Services;
 using Microsoft.AspNetCore.Builder;
@@ -83,7 +84,7 @@ var newPassword = $"{Guid.NewGuid()}2";
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
-    await scope.ServiceProvider.GetRequiredService<IUserService>().CreateAsync(new("Admin", AdminEmail, UserRole.Admin, password));
+    await scope.ServiceProvider.GetRequiredService<IUserService>().CreateAsync(new("Admin", AdminEmail, UserRole.ADMIN, password));
 }
 await app.StartAsync();
 using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
@@ -107,7 +108,7 @@ async Task<T> Db<T>(Func<AppDbContext, Task<T>> query)
 var admin = await Login(AdminEmail, password);
 var jwt = new JsonWebToken(admin.AccessToken);
 Check(new[] { "sub", "email", "name", "role", "jti" }.All(c => jwt.TryGetPayloadValue<string>(c, out _)) &&
-    jwt.GetPayloadValue<string>("role") == "Admin", "JWT claims");
+    jwt.GetPayloadValue<string>("role") == "ADMIN", "JWT claims");
 Check(jwt.ValidTo - DateTime.UtcNow is { TotalMinutes: > 8 and <= 10 }, "access token lasts 10 minutes");
 Check(admin.RefreshTokenExpiresAtUtc - DateTime.UtcNow is { TotalDays: > 6.9 and <= 7 }, "refresh token lasts 7 days");
 Check(await Db(async db => (await db.RefreshTokens.SingleAsync()).TokenHash != admin.RefreshToken &&
@@ -131,12 +132,12 @@ await Db(db => db.RefreshTokens.ExecuteUpdateAsync(s => s.SetProperty(x => x.Exp
 Check((int)(await Post("/auth/refresh", new { admin.RefreshToken })).StatusCode == 401, "expired refresh token rejected");
 
 // Users and roles
-Check((int)(await Post("/users", new { name = "X", email = "x@madela.test", role = "Production", password = "short" }, admin.AccessToken)).StatusCode == 400, "weak password rejected");
+Check((int)(await Post("/users", new { name = "X", email = "x@madela.test", role = "PRODUCTION", password = "short" }, admin.AccessToken)).StatusCode == 400, "weak password rejected");
 Check((int)(await Post("/users", new { name = "X", email = "x@madela.test", role = "Owner", password }, admin.AccessToken)).StatusCode == 400, "unknown role rejected");
-var created = await Post("/users", new { name = "Worker", email = " Worker@Madela.test ".Trim(), role = "Production", password }, admin.AccessToken);
+var created = await Post("/users", new { name = "Worker", email = " Worker@Madela.test ".Trim(), role = "PRODUCTION", password }, admin.AccessToken);
 var createdBody = await created.Content.ReadAsStringAsync();
-Check((int)created.StatusCode == 201 && !createdBody.Contains("ash") && createdBody.Contains("\"Production\""), "admin creates a user");
-Check((int)(await Post("/users", new { name = "Worker", email = WorkerEmail, role = "Finance", password }, admin.AccessToken)).StatusCode == 409, "duplicate e-mail rejected");
+Check((int)created.StatusCode == 201 && !createdBody.Contains("ash") && createdBody.Contains("\"PRODUCTION\""), "admin creates a user");
+Check((int)(await Post("/users", new { name = "Worker", email = WorkerEmail, role = "FINANCE", password }, admin.AccessToken)).StatusCode == 409, "duplicate e-mail rejected");
 var workerId = JsonDocument.Parse(createdBody).RootElement.GetProperty("id").GetString();
 var worker = await Login(WorkerEmail, password);
 Check((int)(await Send(HttpMethod.Get, "/users", token: worker.AccessToken)).StatusCode == 403 &&
@@ -146,14 +147,14 @@ Check((int)(await Post("/auth/revoke", new { admin.RefreshToken }, worker.Access
     await Db(db => db.RefreshTokens.CountAsync(x => x.UserId != Guid.Parse(workerId!))) == 1, "cannot revoke another user's session");
 Task<HttpResponseMessage> Update(string id, string role, bool isActive) =>
     Send(HttpMethod.Put, $"/users/{id}", new { name = "Worker", role, isActive }, admin.AccessToken);
-await Update(workerId!, "Admin", true);
+await Update(workerId!, "ADMIN", true);
 Check((int)(await Send(HttpMethod.Get, "/users", token: worker.AccessToken)).StatusCode == 200, "role change applies to open sessions");
-await Update(workerId!, "Production", false);
+await Update(workerId!, "PRODUCTION", false);
 Check((int)(await Send(HttpMethod.Get, "/auth/me", token: worker.AccessToken)).StatusCode == 401 &&
     (int)(await Post("/auth/refresh", new { worker.RefreshToken })).StatusCode == 401 &&
     (int)(await Post("/auth/login", new { email = WorkerEmail, password })).StatusCode == 401, "deactivation blocks access at once");
-await Update(workerId!, "Production", true);
-Check((int)(await Update(jwt.Subject, "Production", true)).StatusCode == 422, "admin cannot remove own access");
+await Update(workerId!, "PRODUCTION", true);
+Check((int)(await Update(jwt.Subject, "PRODUCTION", true)).StatusCode == 422, "admin cannot remove own access");
 
 // Password recovery
 async Task<string> RequestCode()

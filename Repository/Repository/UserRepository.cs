@@ -6,9 +6,9 @@ namespace Repository;
 
 public sealed class UserRepository(AppDbContext context) : BaseRepository<User, Guid>(context), IUserRepository
 {
-    public Task<User?> FindByNameAsync(string name, CancellationToken ct = default) =>
-        Query().SingleOrDefaultAsync(user => user.UserName == name, ct);
+    public Task<User?> FindByEmailAsync(string email, CancellationToken ct = default) =>
+        Query().SingleOrDefaultAsync(user => user.Email == email, ct);
 
-    public Task<bool> IsNameReservedAsync(string name, CancellationToken ct = default) =>
-        IncludingDeleted.AnyAsync(user => user.UserName == name, ct);
+    public Task<bool> IsEmailReservedAsync(string email, CancellationToken ct = default) =>
+        IncludingDeleted.AnyAsync(user => user.Email == email, ct);
 }

@@ -18,7 +18,7 @@ await using var second = new AppDbContext(options);
 var firstRepo = new UserRepository(db);
 var secondRepo = new UserRepository(second);
 var name = Guid.NewGuid().ToString("N");
-var user = await firstRepo.InsertAsync(new User { UserName = name, PasswordHash = "fixture" });
+var user = await firstRepo.InsertAsync(new User { Name = name, Email = name, PasswordHash = "fixture" });
 try
 {
     var stale = await secondRepo.GetAsync(user.Id) ?? throw new Exception("Failed to read the record.");

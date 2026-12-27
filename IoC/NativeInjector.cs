@@ -8,6 +8,6 @@ public static class NativeInjector
     public static void AddApplication(this IServiceCollection services, IConfiguration config)
     {
         services.AddRepositories(config);
-        services.AddDomainServices();
+        services.AddDomainServices(config);
     }
 }

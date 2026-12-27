@@ -1,5 +1,5 @@
-using Api.DTO.Auth;
 using Api.Options;
+using Domain.Entities;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -26,7 +26,7 @@ public sealed class JwtService(IOptions<JwtOptions> options)
         ClockSkew = TimeSpan.FromSeconds(15)
     };
 
-    public TokenResponse Issue(Guid userId, string userName)
+    public (string Token, DateTime ExpiresAtUtc) Issue(User user)
     {
         var expires = DateTime.UtcNow.AddMinutes(settings.LifetimeMinutes);
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
@@ -34,9 +34,16 @@ public sealed class JwtService(IOptions<JwtOptions> options)
             Issuer = settings.Issuer,
             Audience = settings.Audience,
             Expires = expires,
-            Claims = new Dictionary<string, object> { ["sub"] = userId.ToString(), ["name"] = userName },
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = user.Id.ToString(),
+                ["email"] = user.Email,
+                ["name"] = user.Name,
+                ["role"] = user.Role.ToString(),
+                ["jti"] = Guid.NewGuid().ToString()
+            },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         });
-        return new(token, expires);
+        return (token, expires);
     }
 }

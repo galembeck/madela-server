@@ -27,6 +27,7 @@ internal static class AuthenticationInitializer
             {
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = jwt.Validation;
+                options.Events = new JwtBearerEvents { OnTokenValidated = ActiveUserEvents.ValidateAsync };
             });
         services.AddAuthorization(options =>
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

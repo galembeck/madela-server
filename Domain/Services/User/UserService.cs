@@ -1,28 +1,52 @@
 using Domain.Entities;
 using Domain.Exceptions;
+using Domain.Interfaces;
 using Domain.Repository;
 
 namespace Domain.Services;
 
-public sealed class UserService(IUserRepository users, IPasswordService passwords) : BaseService<User, IUserRepository>(users), IUserService
+public sealed class UserService(IUserRepository users, IRepository<RefreshToken, Guid> refreshTokens,
+    IPasswordService passwords, IUnitOfWork unitOfWork) : BaseService<User, IUserRepository>(users), IUserService
 {
-    public async Task<Guid?> AuthenticateAsync(string name, string password, CancellationToken ct)
+    public async Task<User> CreateAsync(NewUser input, CancellationToken ct = default)
     {
-        var user = await Repository.FindByNameAsync(name.Trim().ToUpperInvariant(), ct);
-        return passwords.Verify(user, password) ? user?.Id : null;
+        var name = input.Name.Trim();
+        var email = UserRules.NormalizeEmail(input.Email);
+        if (name.Length is 0 or > UserRules.NameMaxLength)
+            throw new RequestValidationException("Enter a name of 1 to 100 characters.");
+        if (email.Length > UserRules.EmailMaxLength || !System.Net.Mail.MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+            throw new RequestValidationException("Enter a valid e-mail.");
+        if (!Enum.IsDefined(input.Role))
+            throw new RequestValidationException("Invalid role.");
+        if (!UserRules.IsValidPassword(input.Password))
+            throw new RequestValidationException(UserRules.PasswordMessage);
+        if (await Repository.IsEmailReservedAsync(email, ct))
+            throw new ConflictException("This e-mail is already registered.");
+
+        return await InsertAsync(new User
+        {
+            Name = name,
+            Email = email,
+            Role = input.Role,
+            PasswordHash = passwords.Hash(input.Password)
+        }, ct);
     }
 
-    public async Task CreateAsync(string name, string password, CancellationToken ct)
+    public async Task<User> UpdateProfileAsync(Guid id, string name, UserRole role, bool isActive, Guid? actorId,
+        CancellationToken ct = default)
     {
-        name = name.Trim().ToUpperInvariant();
-        if (name.Length is 0 or > 100 || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256)
-            throw new RequestValidationException("Enter a username of 1 to 100 characters and a password of 12 to 256 characters.");
+        if (id == actorId && (role != UserRole.Admin || !isActive))
+            throw new BusinessException("You cannot remove your own admin access.");
 
-        if (await Repository.IsNameReservedAsync(name, ct))
-            throw new ConflictException("This username is already taken.");
-
-        var user = new User { UserName = name, PasswordHash = string.Empty };
-        user.PasswordHash = passwords.Hash(user, password);
-        await InsertAsync(user, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        var user = await UpdatePartialAsync(id, row =>
+        {
+            row.Name = name.Trim();
+            row.Role = role;
+            row.IsActive = isActive;
+        }, ct);
+        if (!isActive) await refreshTokens.ExecuteSoftDeleteAsync(x => x.UserId == id, ct: ct);
+        await transaction.CommitAsync(ct);
+        return user;
     }
 }

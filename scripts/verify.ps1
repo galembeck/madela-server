@@ -9,6 +9,7 @@ try {
     Invoke-ProjectDotNet format whitespace --verify-no-changes --no-restore
     Invoke-ProjectDotNet ef migrations has-pending-model-changes --project Repository --startup-project Api --configuration Release --no-build
     Invoke-ProjectDotNet run --file checks/Smoke.cs
+    Invoke-ProjectDotNet run --file checks/Auth.cs
     if ($Postgres) { Invoke-ProjectDotNet run --file checks/Postgres.cs }
 }
 finally { Pop-Location }

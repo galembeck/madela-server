@@ -3,6 +3,6 @@ namespace Domain.Repository;
 
 public interface IUserRepository : IRepository<User, Guid>
 {
-    Task<User?> FindByNameAsync(string name, CancellationToken ct = default);
-    Task<bool> IsNameReservedAsync(string name, CancellationToken ct = default);
+    Task<User?> FindByEmailAsync(string email, CancellationToken ct = default);
+    Task<bool> IsEmailReservedAsync(string email, CancellationToken ct = default);
 }

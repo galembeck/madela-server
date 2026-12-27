@@ -4,7 +4,7 @@ Backend for the backoffice of [Mádela](https://www.madelapet.com.br/), a store 
 
 ## Status
 
-Early stage. The API currently has login, health checks and a `User` entity.
+Early stage. The API currently has authentication, user management and health checks.
 
 Planned:
 
@@ -27,7 +27,7 @@ Products, prices and stock are edited only in Nuvemshop.
 | `Domain` | Entities, business services and repository interfaces |
 | `Repository` | Database context, mappings, migrations and repositories |
 | `IoC` | Dependency injection setup |
-| `checks` | Smoke and PostgreSQL checks |
+| `checks` | Smoke, authentication and PostgreSQL checks |
 | `scripts` | Setup, migration and verification scripts |
 
 ## Run locally
@@ -42,7 +42,13 @@ dotnet run --project Api
 
 This uses the `Localhost` profile. Setup asks for the database connection string and generates a JWT key. Both are stored outside the repository.
 
-API documentation (Scalar) is at http://localhost:5050/scalar. No user is created by default.
+API documentation (Scalar) is at http://localhost:5050/scalar.
+
+No user is created by default. Create the first administrator with:
+
+```powershell
+dotnet run --project Api -- create-admin
+```
 
 ### With Docker
 
@@ -52,6 +58,27 @@ docker compose up -d --build
 ```
 
 This starts PostgreSQL, applies the migrations and runs the API on the same address. Keep the generated `.env` file out of version control.
+
+### Database only
+
+To run the API from Visual Studio, start PostgreSQL and the test mailbox with `docker compose up -d postgres mailpit`. The database is at `localhost:5433`, with database and user `app` and the password from `.env`.
+
+## Authentication
+
+People sign in with e-mail and password. Only administrators create users.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /auth/login` | Get an access token (10 minutes) and a refresh token (7 days) |
+| `POST /auth/refresh` | Exchange the refresh token for a new pair. Each refresh token works once |
+| `POST /auth/revoke` | Sign out |
+| `POST /auth/password-recovery` | E-mail a 6-character code, valid for 10 minutes |
+| `POST /auth/verify-recovery-code` | Check the code before asking for the new password. Only wrong codes count towards the limit of 5 attempts |
+| `POST /auth/recover-password` | Set a new password with the code. Ends all open sessions |
+| `GET /auth/me` | The signed-in user |
+| `/users` | List, create, change and deactivate users (administrators only) |
+
+Roles are `Admin`, `Finance` and `Production`. Restrict an endpoint with `[Authorize(Roles = nameof(UserRole.Admin))]`. Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
 
 ## Environments
 
@@ -64,7 +91,7 @@ This starts PostgreSQL, applies the migrations and runs the API on the same addr
 | `Homolog` | Testing before release | Environment variables | No |
 | `Production` | Live | Environment variables | No |
 
-Shared settings are in `Api/appsettings.json`, and each environment overrides them in `Api/appsettings.<Environment>.json`. Never put secrets in these files. `Homolog` and `Production` need `ConnectionStrings__Default` and `Jwt__Key`, plus `Cors__AllowedOrigins__0` for the frontend address.
+Shared settings are in `Api/appsettings.json`, and each environment overrides them in `Api/appsettings.<Environment>.json`. Never put secrets in these files. `Homolog` and `Production` need `ConnectionStrings__Default` and `Jwt__Key`, plus `Cors__AllowedOrigins__0` for the frontend address, and `Email__Host`, `Email__From`, `Email__UserName` and `Email__Password` for the mail server.
 
 ## Common tasks
 

@@ -9,21 +9,27 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
+using Api.Authentication;
 using Api.Controllers;
 using Api.DTO.Auth;
 using Api.Extensions;
+using Domain.Authorization;
 using Domain.Entities;
 using Domain.Enumerator;
 using Domain.Interfaces;
 using Domain.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Repository;
 
 void Check(bool condition, string label) { if (!condition) throw new Exception(label); Console.WriteLine("OK " + label); }
@@ -77,6 +83,7 @@ builder.Services.ConfigureCustomServices(builder.Configuration);
 builder.Services.AddScoped<AppDbContext>(sp => new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options, sp.GetRequiredService<ICurrentUser>()));
 await using var app = builder.Build();
 app.ConfigureApplication();
+app.MapGet("/unmarked", () => "secret");
 
 const string AdminEmail = "admin@madela.test", WorkerEmail = "worker@madela.test";
 var password = $"{Guid.NewGuid()}1";
@@ -107,8 +114,8 @@ async Task<T> Db<T>(Func<AppDbContext, Task<T>> query)
 // Login and token contents
 var admin = await Login(AdminEmail, password);
 var jwt = new JsonWebToken(admin.AccessToken);
-Check(new[] { "sub", "email", "name", "role", "jti" }.All(c => jwt.TryGetPayloadValue<string>(c, out _)) &&
-    jwt.GetPayloadValue<string>("role") == "ADMIN", "JWT claims");
+Check(new[] { "sub", "email", "name", "jti" }.All(c => jwt.TryGetPayloadValue<string>(c, out _)) &&
+    !jwt.TryGetPayloadValue<string>("role", out _), "JWT claims, without the role");
 Check(jwt.ValidTo - DateTime.UtcNow is { TotalMinutes: > 8 and <= 10 }, "access token lasts 10 minutes");
 Check(admin.RefreshTokenExpiresAtUtc - DateTime.UtcNow is { TotalDays: > 6.9 and <= 7 }, "refresh token lasts 7 days");
 Check(await Db(async db => (await db.RefreshTokens.SingleAsync()).TokenHash != admin.RefreshToken &&
@@ -155,6 +162,54 @@ Check((int)(await Send(HttpMethod.Get, "/auth/me", token: worker.AccessToken)).S
     (int)(await Post("/auth/login", new { email = WorkerEmail, password })).StatusCode == 401, "deactivation blocks access at once");
 await Update(workerId!, "PRODUCTION", true);
 Check((int)(await Update(jwt.Subject, "PRODUCTION", true)).StatusCode == 422, "admin cannot remove own access");
+
+// Permissions
+async Task<int> Status(string path, string? token = null) => (int)(await Send(HttpMethod.Get, path, token: token)).StatusCode;
+async Task<string[]> PermissionsOf(string token)
+{
+    var body = await (await Send(HttpMethod.Get, "/auth/me", token: token)).Content.ReadAsStringAsync();
+    Check(!body.Contains("role", StringComparison.OrdinalIgnoreCase), "/auth/me does not send the role");
+    return [.. JsonDocument.Parse(body).RootElement.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()!)];
+}
+worker = await Login(WorkerEmail, password);
+Check((await PermissionsOf(admin.AccessToken)).SequenceEqual(Enum.GetNames<Permission>()), "ADMIN can do everything");
+Check((await PermissionsOf(worker.AccessToken)).SequenceEqual(
+    ["ORDERS_VIEW", "PRODUCTION_VIEW", "PRODUCTION_EDIT", "PRODUCTS_VIEW", "PURCHASES_VIEW"]), "PRODUCTION permissions");
+await Update(workerId!, "FINANCE", true);
+Check((await PermissionsOf(worker.AccessToken)).SequenceEqual(["ORDERS_VIEW", "PRODUCTION_VIEW", "PRODUCTS_VIEW",
+    "PURCHASES_VIEW", "PURCHASES_EDIT", "FINANCE_VIEW", "FINANCE_EDIT", "REPORTS_VIEW", "SETTINGS_COSTS", "SETTINGS_EXPENSES"]),
+    "FINANCE permissions, with only the cost tabs in settings");
+await Update(workerId!, "PRODUCTION", true);
+Check(RolePermissions.For(null).Count == 0 && RolePermissions.For((UserRole)99).Count == 0, "unknown role can do nothing");
+
+string Encode(object value) => Base64UrlEncoder.Encode(JsonSerializer.Serialize(value));
+var parts = worker.AccessToken.Split('.');
+var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64UrlEncoder.Decode(parts[1]))!;
+payload["role"] = "ADMIN";
+Check(await Status("/users", $"{parts[0]}.{Encode(payload)}.{parts[2]}") == 401, "edited token rejected");
+Check(await Status("/users", $"{Encode(new { alg = "none", typ = "JWT" })}.{Encode(payload)}.") == 401, "unsigned token rejected");
+payload["sub"] = jwt.Subject;
+Check(await Status("/users", $"{parts[0]}.{Encode(payload)}.{parts[2]}") == 401, "token with another user's ID rejected");
+var signed = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+{
+    Issuer = "test",
+    Audience = "test",
+    Expires = DateTime.UtcNow.AddMinutes(5),
+    Claims = new Dictionary<string, object> { ["sub"] = workerId!, ["role"] = "ADMIN", ["permissions"] = "SETTINGS_USERS" },
+    SigningCredentials = new(new SymmetricSecurityKey(Convert.FromBase64String(builder.Configuration["Jwt:Key"]!)), SecurityAlgorithms.HmacSha256)
+});
+Check(await Status("/auth/me", signed) == 200 && await Status("/users", signed) == 403, "role inside a valid token is ignored");
+Check((int)(await Post("/users", new { name = "X", email = "x@madela.test", role = "ADMIN", password }, worker.AccessToken)).StatusCode == 403 &&
+    (int)(await Send(HttpMethod.Put, $"/users/{workerId}", new { name = "Worker", role = "ADMIN", isActive = true }, worker.AccessToken)).StatusCode == 403 &&
+    await Db(async db => (await db.Users.SingleAsync(x => x.Email == WorkerEmail)).Role) == UserRole.PRODUCTION, "cannot give oneself a role");
+Check(await Status("/unmarked") == 401 && await Status("/unmarked", worker.AccessToken) == 403 &&
+    await Status("/unmarked", admin.AccessToken) == 403, "endpoint without a rule is closed to everyone");
+Check(await Status("/nothing-here", worker.AccessToken) == 404, "unknown address is a 404");
+var open = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+    .Where(x => x.Metadata.GetMetadata<ControllerActionDescriptor>() != null && x.Metadata.GetMetadata<IAllowAnonymous>() == null &&
+        x.Metadata.GetMetadata<RequirePermissionAttribute>() == null)
+    .Select(x => x.RoutePattern.RawText).Order();
+Check(open.SequenceEqual(["auth/me", "auth/revoke"]), "every other endpoint asks for a permission");
 
 // Password recovery
 async Task<string> RequestCode()

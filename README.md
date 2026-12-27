@@ -75,10 +75,20 @@ People sign in with e-mail and password. Only administrators create users.
 | `POST /auth/password-recovery` | E-mail a 6-character code, valid for 10 minutes |
 | `POST /auth/verify-recovery-code` | Check the code before asking for the new password. Only wrong codes count towards the limit of 5 attempts |
 | `POST /auth/recover-password` | Set a new password with the code. Ends all open sessions |
-| `GET /auth/me` | The signed-in user |
+| `GET /auth/me` | The signed-in user and their permissions |
 | `/users` | List, create, change and deactivate users (administrators only) |
 
-Roles are `ADMIN`, `FINANCE` and `PRODUCTION`. Restrict an endpoint with `[Authorize(Roles = nameof(UserRole.ADMIN))]`. Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
+Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
+
+## Permissions
+
+Roles are `ADMIN`, `FINANCE` and `PRODUCTION`. `Domain/Authorization/RolePermissions.cs` lists what each one can do.
+
+- Restrict an endpoint or controller with `[RequirePermission(Permission.ORDERS_EDIT)]`. Use `[Authorize]` only when every signed-in user may call it, and `[AllowAnonymous]` for public endpoints.
+- An endpoint with none of these is closed to everyone, administrators included.
+- The role is read from the database on every request. It is not in the token, and the API ignores one sent by the browser.
+- `/auth/me` sends the permissions so the frontend knows what to show. Changing them in the browser gives no access.
+- A new permission is declared only here, in `Domain/Enumerator/Permission.cs`. The frontend has no copy: screens use the name that `/auth/me` sends.
 
 ## Environments
 

@@ -29,7 +29,14 @@ internal static class AuthenticationInitializer
                 options.TokenValidationParameters = jwt.Validation;
                 options.Events = new JwtBearerEvents { OnTokenValidated = ActiveUserEvents.ValidateAsync };
             });
+
+        services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         services.AddAuthorization(options =>
-            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
+                .RequireAssertion(IsUnknownAddress).Build());
     }
+
+    /// <summary>An endpoint that does not say who can use it is closed to everyone. Unknown addresses go on to a 404.</summary>
+    private static bool IsUnknownAddress(AuthorizationHandlerContext context) =>
+        context.Resource is HttpContext http && http.GetEndpoint() is null;
 }

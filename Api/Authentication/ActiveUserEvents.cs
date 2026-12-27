@@ -4,9 +4,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 namespace Api.Authentication;
 
-/// <summary>Checks the account on every request, so deactivation and role changes apply immediately.</summary>
+/// <summary>
+/// Reads the account from the database on every request, so deactivation and role changes apply immediately.
+/// The role never comes from the token.
+/// </summary>
 internal static class ActiveUserEvents
 {
+    internal const string RoleClaim = "role";
+
     internal static async Task ValidateAsync(TokenValidatedContext context)
     {
         var identity = context.Principal?.Identity as ClaimsIdentity;
@@ -19,7 +24,7 @@ internal static class ActiveUserEvents
             return;
         }
 
-        foreach (var claim in identity!.FindAll(identity.RoleClaimType).ToArray()) identity.RemoveClaim(claim);
-        identity.AddClaim(new Claim(identity.RoleClaimType, user.Role.ToString()));
+        foreach (var claim in identity!.FindAll(RoleClaim).ToArray()) identity.RemoveClaim(claim);
+        identity.AddClaim(new Claim(RoleClaim, user.Role.ToString()));
     }
 }

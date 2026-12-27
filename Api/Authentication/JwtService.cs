@@ -16,7 +16,7 @@ public sealed class JwtService(IOptions<JwtOptions> options)
         ValidIssuer = settings.Issuer,
         ValidAudience = settings.Audience,
         NameClaimType = "name",
-        RoleClaimType = "role",
+        RoleClaimType = ActiveUserEvents.RoleClaim,
         IssuerSigningKey = key,
         ValidateIssuerSigningKey = true,
         ValidateIssuer = true,
@@ -39,7 +39,6 @@ public sealed class JwtService(IOptions<JwtOptions> options)
                 ["sub"] = user.Id.ToString(),
                 ["email"] = user.Email,
                 ["name"] = user.Name,
-                ["role"] = user.Role.ToString(),
                 ["jti"] = Guid.NewGuid().ToString()
             },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)

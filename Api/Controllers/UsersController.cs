@@ -1,3 +1,4 @@
+using Api.Authentication;
 using Api.DTO.Users;
 using Domain.Data.Models;
 using Domain.Enumerator;
@@ -5,13 +6,12 @@ using Domain.Interfaces;
 using Domain.SearchParameter;
 using Domain.Services;
 using FluentValidation;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 [Route("users")]
-[Authorize(Roles = nameof(UserRole.ADMIN))]
+[RequirePermission(Permission.SETTINGS_USERS)]
 [ProducesResponseType<ProblemDetails>(401)]
 [ProducesResponseType<ProblemDetails>(403)]
 public sealed class UsersController(ICurrentUser currentUser, IUserService users) : BaseController(currentUser)

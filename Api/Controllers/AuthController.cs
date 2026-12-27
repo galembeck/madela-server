@@ -49,6 +49,7 @@ public sealed class AuthController(ICurrentUser currentUser, IAuthService auth, 
     [ProducesResponseType<HttpValidationProblemDetails>(400)]
     [ProducesResponseType<ProblemDetails>(401)]
     [HttpPost("revoke")]
+    [Authorize]
     public async Task<IActionResult> Revoke(RevokeRequest request,
         [FromServices] IValidator<RevokeRequest> validator, CancellationToken ct)
     {
@@ -107,12 +108,13 @@ public sealed class AuthController(ICurrentUser currentUser, IAuthService auth, 
         return NoContent();
     }
 
-    /// <summary>Get the signed-in user.</summary>
-    [ProducesResponseType<UserResponse>(200)]
+    /// <summary>Get the signed-in user and what they can do.</summary>
+    [ProducesResponseType<CurrentUserResponse>(200)]
     [ProducesResponseType<ProblemDetails>(401)]
     [HttpGet("me")]
-    public async Task<ActionResult<UserResponse>> Me(CancellationToken ct) =>
-        UserResponse.From(await users.GetByIdAsync(CurrentUser.Id!.Value, ct));
+    [Authorize]
+    public async Task<ActionResult<CurrentUserResponse>> Me(CancellationToken ct) =>
+        CurrentUserResponse.From(await users.GetByIdAsync(CurrentUser.Id!.Value, ct));
 
     private TokenResponse Tokens(AuthSession session)
     {

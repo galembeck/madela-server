@@ -55,8 +55,8 @@ app.MapGet("/identity", async (ICurrentUser user, IUserRepository users) =>
 {
     var u = await users.InsertAsync(new User { Name = "SECOND", Email = "second@madela.test", PasswordHash = "test" });
     return Results.Ok(new { user.Name, user.Id, u.CreatedBy });
-});
-app.MapGet("/fail", (Func<IResult>)(() => throw new ConflictException("Conflict.")));
+}).RequireAuthorization();
+app.MapGet("/fail", (Func<IResult>)(() => throw new ConflictException("Conflict."))).RequireAuthorization();
 var pass = $"{Guid.NewGuid()}1";
 using (var scope = app.Services.CreateScope())
 {

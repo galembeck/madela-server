@@ -24,6 +24,7 @@ internal static class RepositoryInitializer
             .AddInterceptors(new ConnectionRetryInterceptor(retries)));
         services.AddScoped(typeof(IRepository<,>), typeof(BaseRepository<,>));
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
     }
 }

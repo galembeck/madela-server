@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 public class BaseRepository<TEntity, TKey>(AppDbContext context) : IRepository<TEntity, TKey>
     where TEntity : class, IEntity<TKey> where TKey : notnull
 {
+    protected AppDbContext Context => context;
     protected DbSet<TEntity> Entities => context.Set<TEntity>();
     protected IQueryable<TEntity> IncludingDeleted => Entities.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
 

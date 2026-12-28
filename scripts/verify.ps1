@@ -10,6 +10,7 @@ try {
     Invoke-ProjectDotNet ef migrations has-pending-model-changes --project Repository --startup-project Api --configuration Release --no-build
     Invoke-ProjectDotNet run --file checks/Smoke.cs
     Invoke-ProjectDotNet run --file checks/Auth.cs
+    Invoke-ProjectDotNet run --file checks/Orders.cs
     if ($Postgres) { Invoke-ProjectDotNet run --file checks/Postgres.cs }
 }
 finally { Pop-Location }

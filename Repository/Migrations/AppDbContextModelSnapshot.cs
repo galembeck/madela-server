@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227220912_UppercaseUserRoles";
+    public override string LastMigrationId => "20261228224522_AddProductsAndOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,154 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Domain.Entities.Order", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("City")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("OrderedOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Recipient")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateOnly>("ShipBy")
+                    .HasColumnType("date");
+
+                b.Property<string>("ShippingService")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Status");
+
+                b.HasIndex("Channel", "Code")
+                    .IsUnique();
+
+                b.ToTable("Orders");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Product", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("MinimumStock")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PhotoUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("Stock")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<decimal?>("WoodArea")
+                    .HasPrecision(8, 4)
+                    .HasColumnType("numeric(8,4)");
+
+                b.Property<string>("WoodSpecies")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Products", t =>
+                    {
+                        t.HasCheckConstraint("CK_Products_Stock", "\"Stock\" >= 0 AND \"MinimumStock\" >= 0");
+                    });
+            });
 
         modelBuilder.Entity("Domain.Entities.RefreshToken", b =>
             {
@@ -148,6 +296,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Order", b =>
+            {
+                b.OwnsMany("Domain.Entities.OrderItem", "Items", b1 =>
+                    {
+                        b1.Property<Guid>("OrderId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<Guid>("ProductId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<int>("Quantity")
+                            .HasColumnType("integer");
+
+                        b1.HasKey("OrderId", "ProductId");
+
+                        b1.HasIndex("ProductId");
+
+                        b1.ToTable("OrderItems", t =>
+                            {
+                                t.HasCheckConstraint("CK_OrderItems_Quantity", "\"Quantity\" > 0");
+                            });
+
+                        b1.WithOwner()
+                            .HasForeignKey("OrderId");
+
+                        b1.HasOne("Domain.Entities.Product", null)
+                            .WithMany()
+                            .HasForeignKey("ProductId")
+                            .OnDelete(DeleteBehavior.Restrict)
+                            .IsRequired();
+                    });
+
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("Domain.Entities.RefreshToken", b =>

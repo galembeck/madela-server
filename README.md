@@ -4,7 +4,7 @@ Backend for the backoffice of [Mádela](https://www.madelapet.com.br/), a store 
 
 ## Status
 
-Early stage. The API currently has authentication, user management and health checks.
+Early stage. The API currently has authentication, users, products with stock, and orders.
 
 Planned:
 
@@ -13,7 +13,7 @@ Planned:
 - Costs and margins
 - Production tracking
 
-Products, prices and stock are edited only in Nuvemshop.
+Until that sync exists, products, stock and orders are entered by hand. After it, products, prices and stock will be edited only in Nuvemshop.
 
 ## Tech stack
 
@@ -27,7 +27,7 @@ Products, prices and stock are edited only in Nuvemshop.
 | `Domain` | Entities, enums (`Domain/Enumerator`, one file each, every value with an `[EnumDescription]`), business services and repository interfaces |
 | `Repository` | Database context, mappings, migrations and repositories |
 | `IoC` | Dependency injection setup |
-| `checks` | Smoke, authentication and PostgreSQL checks |
+| `checks` | Smoke, authentication, order and PostgreSQL checks |
 | `scripts` | Setup, migration and verification scripts |
 
 ## Run locally
@@ -79,6 +79,20 @@ People sign in with e-mail and password. Only administrators create users.
 | `/users` | List, create, change and deactivate users (administrators only) |
 
 Locally, recovery e-mails go to the test mailbox at http://localhost:8025.
+
+## Orders
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /orders` | All open orders, the most urgent first |
+| `GET /orders/demands` | Products to produce: sold plus the minimum, minus the stock |
+| `GET /orders/{id}` | One order, open or not |
+| `POST /orders`, `PUT /orders/{id}` | Create or change an open order |
+| `POST /orders/{id}/ship` | Close the order and take its pieces out of the stock. Refused without enough stock |
+| `POST /orders/{id}/cancel` | Close the order without changing the stock |
+| `/products` | List, create and change products and their stock |
+
+An open order's situation is not saved. `OrderPlanner` works it out by sharing the stock among the open orders, starting with the ones that must ship first. `IN_PRODUCTION` and `batch` are reserved for production batches, which do not exist yet.
 
 ## Permissions
 

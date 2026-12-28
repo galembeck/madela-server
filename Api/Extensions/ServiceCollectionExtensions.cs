@@ -1,4 +1,5 @@
 using Api.DTO.Auth;
+using Api.DTO.Orders;
 using Api.DTO.Products;
 using Api.DTO.Users;
 using Api.Initializers;
@@ -27,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IValidator<CreateUserRequest>, CreateUserRequestValidator>();
         services.AddScoped<IValidator<UpdateUserRequest>, UpdateUserRequestValidator>();
         services.AddScoped<IValidator<ProductRequest>, ProductRequestValidator>();
+        services.AddScoped<IValidator<OrderRequest>, OrderRequestValidator>();
         services.AddExceptionHandler<ApiExceptionHandler>();
         services.AddControllers().ConfigureApiBehaviorOptions(options =>
         {
